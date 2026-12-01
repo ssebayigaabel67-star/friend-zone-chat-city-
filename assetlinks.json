@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "xyz.friendszonechatcity.www.twa",
+        "sha256_cert_fingerprints": ["92:90:6F:E0:ED:A5:32:B1:0F:82:2C:67:0B:00:47:00:F2:AD:78:76:4D:DE:A7:75:EA:B0:B6:66:05:A1:72:62"]
+      }
+    }]
