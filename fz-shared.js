@@ -674,7 +674,7 @@ export async function decorateProfile({
     bannerBtn.className = "fz-btn ghost";
     bannerBtn.textContent = "🖼️ Change banner";
     bannerBtn.addEventListener("click", () => {
-      pickBanner(fb, uid, (data) => showBanner(data));
+      pickBanner(fb, uid, (data) => { showBanner(data); setSidebarBanner(data); });
     });
     actions.appendChild(bannerBtn);
   } else if (me) {
@@ -1150,6 +1150,28 @@ body.dark-mode .fz-card .fz-sub, body.dark-mode .fz-card label { color: #bbb; }
 body.dark-mode .fz-card select, body.dark-mode .fz-card textarea {
   background: #2a2a2a; color: #fff; border-color: #444;
 }
+
+/* ---- banner behind my picture + name in the sidebar ---- */
+.profile.fz-has-sidebar-banner { position: relative; overflow: hidden; isolation: isolate; }
+html body .profile.fz-has-sidebar-banner { background: transparent !important; }
+.fz-sidebar-banner {
+  position: absolute; inset: 0; z-index: -1;
+  background-size: cover; background-position: center; background-repeat: no-repeat;
+  pointer-events: none;
+}
+.fz-sidebar-banner::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,.12) 0%, rgba(0,0,0,.32) 55%, rgba(0,0,0,.66) 100%);
+}
+html body .profile.fz-has-sidebar-banner h3,
+html body .profile.fz-has-sidebar-banner p,
+html body .profile.fz-has-sidebar-banner small,
+html body .sidebar .profile.fz-has-sidebar-banner h3,
+html body .sidebar .profile.fz-has-sidebar-banner p,
+html body .sidebar .profile.fz-has-sidebar-banner small {
+  color: #fff !important;
+  text-shadow: 0 2px 8px rgba(0,0,0,.75) !important;
+}
 `;
 
 const NO_LAYOUT = document.documentElement.hasAttribute("data-fz-no-layout");
@@ -1166,8 +1188,32 @@ window.addEventListener("storage", (e) => {
 });
 
 // Used by the "Profile banner" setting
-export function pickMyBanner(fb) {
+export function pickMyBanner(fb, onDone) {
   const me = fb.auth.currentUser;
   if (!me) return;
-  pickBanner(fb, me.uid);
+  pickBanner(fb, me.uid, (data) => {
+    setSidebarBanner(data);
+    if (onDone) onDone(data);
+  });
+}
+
+// Shows the banner behind the profile picture + name in the sidebar box
+export function setSidebarBanner(data) {
+  const box = document.querySelector(".sidebar .profile");
+  if (!box) return;
+  box.querySelectorAll(".fz-sidebar-banner").forEach((el) => el.remove());
+  box.classList.remove("fz-has-sidebar-banner");
+  if (!data) return;
+  const layer = document.createElement("div");
+  layer.className = "fz-sidebar-banner";
+  layer.style.backgroundImage = `url("${data}")`;
+  box.insertBefore(layer, box.firstChild);
+  box.classList.add("fz-has-sidebar-banner");
+}
+
+export async function loadMySidebarBanner(fb) {
+  const me = fb.auth.currentUser;
+  if (!me) { setSidebarBanner(""); return; }
+  const data = await loadBanner(fb, me.uid);
+  setSidebarBanner(data);
 }

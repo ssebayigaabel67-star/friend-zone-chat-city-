@@ -52,7 +52,9 @@ import {
   titleBadgeHTML,
   decorateProfile,
   openThemePicker,
-  pickMyBanner
+  pickMyBanner,
+  loadMySidebarBanner,
+  setSidebarBanner
 } from "./fz-shared.js";
 
 // Real-data checks, countries, flags, phone codes
@@ -422,6 +424,125 @@ try {
   }
 } catch (e) {}
 
+// =====================================================
+// FRIENDSZONE: simple "Others" list + swipe-through profiles
+// =====================================================
+let fzNavList = [];        // people in the order shown in the Others tab
+let fzShowSent = false;    // "Requests sent" group open or closed
+let fzProfileNav = null;   // { list, index } while swiping through people
+
+// letter avatar for photos that are missing or broken
+function fzLetterAvatar(name) {
+  const text = String(name || "?").trim();
+  const letter = ((text.match(/[\p{L}\p{N}]/u) || ["?"])[0]).toUpperCase();
+  const palette = ["#1a3cf2", "#0b0b0f", "#3a4a8f", "#4a4f68"];
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
+  const bg = palette[h % palette.length];
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+    '<rect width="100" height="100" fill="' + bg + '"/>' +
+    '<text x="50" y="50" text-anchor="middle" dominant-baseline="central" ' +
+    'font-family="Arial, sans-serif" font-size="46" font-weight="700" fill="#fff">' +
+    letter + "</text></svg>";
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+function fzAvatarFallback(img, name) {
+  if (!img) return;
+  const swap = () => {
+    img.onerror = null;
+    img.src = fzLetterAvatar(name);
+  };
+  img.onerror = swap;
+  if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) swap();
+}
+
+function fzNavFor(userId) {
+  const index = fzNavList.findIndex((e) => e.id === userId);
+  return index >= 0 ? { list: fzNavList, index } : null;
+}
+
+function fzOpenOtherProfile(userId, data) {
+  openUserProfilePopover(userId, data, fzNavFor(userId));
+}
+
+// previous / next person inside the profile popover
+function fzProfileStep(dir) {
+  const popover = document.getElementById("userProfilePopover");
+  if (!popover || !fzProfileNav) return;
+  const next = fzProfileNav.index + dir;
+  if (next < 0 || next >= fzProfileNav.list.length) return;
+  const entry = fzProfileNav.list[next];
+  popover.classList.remove("fz-slide-next", "fz-slide-prev");
+  void popover.offsetWidth;
+  popover.classList.add(dir > 0 ? "fz-slide-next" : "fz-slide-prev");
+  openUserProfilePopover(entry.id, entry.data, {
+    list: fzProfileNav.list,
+    index: next
+  });
+}
+
+let fzNavWired = false;
+function fzSetupProfileNav(popover, nav) {
+  fzProfileNav =
+    nav && nav.list && nav.list.length > 1 && nav.index >= 0 ? nav : null;
+
+  let bar = document.getElementById("fzProfileNav");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "fzProfileNav";
+    bar.className = "fz-profile-nav";
+    bar.innerHTML =
+      '<button type="button" class="fz-nav-btn" data-dir="-1" aria-label="Previous person">‹</button>' +
+      '<span class="fz-nav-count"></span>' +
+      '<button type="button" class="fz-nav-btn" data-dir="1" aria-label="Next person">›</button>';
+    bar.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-dir]");
+      if (btn) fzProfileStep(Number(btn.dataset.dir));
+    });
+    popover.appendChild(bar);
+  }
+
+  if (!fzNavWired) {
+    fzNavWired = true;
+    let sx = 0, sy = 0, st = 0, tracking = false;
+    popover.addEventListener("touchstart", (event) => {
+      if (!fzProfileNav || event.touches.length !== 1) return;
+      sx = event.touches[0].clientX;
+      sy = event.touches[0].clientY;
+      st = Date.now();
+      tracking = true;
+    }, { passive: true });
+    popover.addEventListener("touchend", (event) => {
+      if (!tracking) return;
+      tracking = false;
+      const t = event.changedTouches[0];
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st < 700) {
+        fzProfileStep(dx < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+    document.addEventListener("keydown", (event) => {
+      if (!fzProfileNav || !popover.classList.contains("show")) return;
+      const tag = (event.target && event.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (event.key === "ArrowRight") fzProfileStep(1);
+      if (event.key === "ArrowLeft") fzProfileStep(-1);
+    });
+  }
+
+  bar.style.display = fzProfileNav ? "flex" : "none";
+  if (fzProfileNav) {
+    bar.querySelector(".fz-nav-count").textContent =
+      fzProfileNav.index + 1 + " / " + fzProfileNav.list.length;
+    const [prev, next] = bar.querySelectorAll(".fz-nav-btn");
+    prev.disabled = fzProfileNav.index <= 0;
+    next.disabled = fzProfileNav.index >= fzProfileNav.list.length - 1;
+  }
+}
+
 let friendsSearchTerm = "";
 let usersCache = [];
 let myFriendIds = new Set();
@@ -739,61 +860,34 @@ function buildFriendRow(entry) {
   // PROFILE PICTURE → POPOVER
   // ======================
 
+  div.querySelectorAll("img").forEach((img) =>
+    fzAvatarFallback(img, friend.name || friend.email)
+  );
+
   const profilePicture =
     div.querySelector(".friend-profile-picture");
 
   if (profilePicture) {
     profilePicture.addEventListener("click", (event) => {
       event.stopPropagation();
-      openUserProfilePopover(userId, friend);
+      openUserProfilePopover(userId, friend, isOthers ? fzNavFor(userId) : null);
     });
   }
 
 
   // ======================
-  // QUICK ADD / ACCEPT (OTHERS TAB)
+  // OTHERS TAB: a simple row - tap it to see the person's profile
   // ======================
 
   if (isOthers) {
-
-    const quick = document.createElement("button");
-    quick.type = "button";
-    quick.className = "friend-quick-btn";
-
-    const alreadySent = mySentRequestIds.has(userId);
-
-    const idleLabel =
-      alreadySent
-        ? "⏳ Sent"
-        : requestedMe
-          ? "✔ Accept"
-          : "+ Add";
-
-    quick.textContent = idleLabel;
-
-    if (alreadySent) {
-      quick.disabled = true;
-    }
-
-    quick.addEventListener("click", async (event) => {
-
-      event.stopPropagation();
-
-      quick.disabled = true;
-      quick.textContent = "...";
-
-      const result = await sendFriendRequestTo(userId);
-
-      // success → the row leaves the Others tab by itself
-      if (result === "failed" || result === "pending") {
-        quick.disabled = result === "pending";
-        quick.textContent = result === "pending" ? "⏳ Sent" : idleLabel;
-      }
-
-    });
-
-    div.appendChild(quick);
-
+    div.classList.add("fz-other-row");
+    if (mySentRequestIds.has(userId)) div.classList.add("fz-row-sent");
+    if (requestedMe) div.classList.add("fz-row-wants");
+    const arrow = document.createElement("i");
+    arrow.className = "fz-row-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "›";
+    div.appendChild(arrow);
   }
 
 
@@ -802,6 +896,11 @@ function buildFriendRow(entry) {
   // ======================
 
   div.addEventListener("click", async () => {
+
+    if (isOthers) {
+      fzOpenOtherProfile(userId, friend);
+      return;
+    }
 
     selectedFriendId = userId;
     window.selectedFriendId = selectedFriendId;
@@ -912,6 +1011,51 @@ function renderFriendsList() {
 
   }
 
+  if (friendsTab === "others") {
+    const incoming = [];
+    const fresh = [];
+    const sent = [];
+    users.forEach((entry) => {
+      if (myIncomingRequestIds.has(entry.id)) incoming.push(entry);
+      else if (mySentRequestIds.has(entry.id)) sent.push(entry);
+      else fresh.push(entry);
+    });
+    fzNavList = [...incoming, ...fresh, ...sent];
+
+    if (incoming.length) {
+      const label = document.createElement("div");
+      label.className = "fz-list-label";
+      label.textContent = "Wants to be your friend (" + incoming.length + ")";
+      list.appendChild(label);
+      incoming.forEach((entry) => list.appendChild(buildFriendRow(entry)));
+    }
+    if (incoming.length && fresh.length) {
+      const label = document.createElement("div");
+      label.className = "fz-list-label";
+      label.textContent = "People you may know";
+      list.appendChild(label);
+    }
+    fresh.forEach((entry) => list.appendChild(buildFriendRow(entry)));
+
+    if (sent.length) {
+      const open = fzShowSent || !!term;
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "fz-sent-toggle";
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.innerHTML =
+        "<span>Requests sent (" + sent.length + ")</span><b>" + (open ? "▴" : "▾") + "</b>";
+      toggle.addEventListener("click", () => {
+        fzShowSent = !fzShowSent;
+        renderFriendsList();
+      });
+      list.appendChild(toggle);
+      if (open) sent.forEach((entry) => list.appendChild(buildFriendRow(entry)));
+    }
+    return;
+  }
+
+  fzNavList = [];
   users.forEach((entry) => {
     list.appendChild(buildFriendRow(entry));
   });
@@ -2004,7 +2148,8 @@ function syncUnreadListeners() {
 
 function openUserProfilePopover(
   userId,
-  userData
+  userData,
+  nav
 ) {
 
   const popover =
@@ -2074,6 +2219,7 @@ function openUserProfilePopover(
     photo.src =
       userData.photoURL ||
       "images/default-profile.png";
+    fzAvatarFallback(photo, userData.name || userData.email);
 
   }
 
@@ -2281,6 +2427,8 @@ function openUserProfilePopover(
     context: "home",
     displayName: userData.name || userData.username || ""
   });
+  fzSetupProfileNav(popover, nav);
+
   popover.classList.add(
     "show"
   );
@@ -3379,6 +3527,9 @@ onAuthStateChanged(
         "Logged in:",
         user.uid
       );
+
+      // show my banner behind my profile picture in the sidebar
+      try { loadMySidebarBanner(fzFb); } catch (e) {}
 
 
       // ======================
@@ -7742,7 +7893,7 @@ if (settingsBannerBtnEl) {
       alert("Please log in first.");
       return;
     }
-    pickMyBanner(fzFb);
+    pickMyBanner(fzFb, (data) => setSidebarBanner(data));
   });
 }
 

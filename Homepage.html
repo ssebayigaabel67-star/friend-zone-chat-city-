@@ -16483,6 +16483,71 @@ html body #cancelCreateGroupBtn:hover { background: var(--fz-hover); box-shadow:
 html body #createGroupBtn { background: var(--fz-brand); color: var(--fz-brand-ink); box-shadow: none; }
 html body #createGroupBtn:hover { box-shadow: none; filter: brightness(1.1); }
 
+
+/* ---------- v4: simple "Others" list + swipe-through profile ---------- */
+html body .fz-other-row { min-height: 56px; padding: 8px 10px; gap: 10px; align-items: center; }
+html body .fz-other-row img { width: 44px; height: 44px; flex-shrink: 0; object-fit: cover; }
+html body .fz-other-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+html body .fz-other-row > span small { color: var(--fz-muted); opacity: 1 !important; font-size: 12px !important; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+html body .fz-other-row.fz-row-wants { border-left: 4px solid var(--fz-yellow); }
+html body .fz-other-row.fz-row-sent { background: var(--fz-surface-2); }
+html body .fz-other-row.fz-row-sent img { opacity: .8; }
+html body .fz-row-arrow { font-style: normal; font-size: 22px; line-height: 1; color: var(--fz-muted); margin-left: auto; padding-left: 4px; }
+html body .fz-list-label { margin: 12px 4px 2px; font-size: 12px; font-weight: 700; color: var(--fz-muted); }
+html body .sidebar .fz-sent-toggle {
+  display: flex; justify-content: space-between; align-items: center;
+  width: 100%; margin: 10px 0 4px; padding: 10px 12px; box-sizing: border-box;
+  background: var(--fz-surface-2); color: var(--fz-ink);
+  border: 1px dashed var(--fz-edge); border-radius: 12px; font-size: 14px; font-weight: 600;
+}
+html body .sidebar .fz-sent-toggle:hover { background: var(--fz-hover); }
+
+html body .fz-profile-nav {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 5;
+  display: none; align-items: center; gap: 2px; padding: 3px;
+  border-radius: 999px; background: rgba(11, 11, 15, .74); color: #fff;
+  font-size: 13px; font-weight: 600;
+}
+html body .fz-profile-nav .fz-nav-btn {
+  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: #fff; font-size: 24px; line-height: 1; box-shadow: none; cursor: pointer;
+}
+html body .fz-profile-nav .fz-nav-btn:hover { background: rgba(255,255,255,.18); }
+html body .fz-profile-nav .fz-nav-btn:disabled { opacity: .3; cursor: default; background: transparent; }
+html body .fz-nav-count { min-width: 60px; text-align: center; }
+@keyframes fz-slide-next { from { opacity: .2; translate: 44px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes fz-slide-prev { from { opacity: .2; translate: -44px 0; } to { opacity: 1; translate: 0 0; } }
+html body .user-profile-popover.fz-slide-next { animation: fz-slide-next .22s ease; }
+html body .user-profile-popover.fz-slide-prev { animation: fz-slide-prev .22s ease; }
+
+/* ---------- v4b: flat profile popover, readable names, APK link ---------- */
+html body .fz-other-row > span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.25; }
+html body .fz-other-row > span small { display: block; white-space: normal; }
+html body .fz-row-arrow { font-size: 20px; padding-left: 0; }
+
+html body .user-profile-popover { background: var(--fz-surface); color: var(--fz-ink); }
+html body .user-profile-popover::before { display: none !important; animation: none !important; }
+html body .user-profile-close { background: var(--fz-surface-2); color: var(--fz-ink); border: 1px solid var(--fz-edge); box-shadow: none; }
+html body .user-profile-close:hover { background: var(--fz-hover); color: var(--fz-ink); transform: none; box-shadow: none; }
+html body .user-popover-photo { border: 3px solid var(--fz-surface); box-shadow: 0 0 0 1.5px var(--fz-edge); }
+html body .user-popover-photo:hover { transform: none; box-shadow: 0 0 0 1.5px var(--fz-edge); }
+html body .user-popover-status { background: var(--fz-surface-2); border: 1px solid var(--fz-edge); color: var(--fz-ink); font-weight: 600; }
+html body .user-popover-status::before { display: none; animation: none; }
+html body .user-popover-info div { background: var(--fz-surface-2); color: var(--fz-ink); border: 1px solid var(--fz-edge); box-shadow: none; }
+html body .user-popover-info div:hover { transform: none; border-color: var(--fz-edge); box-shadow: none; }
+html body .user-profile-actions button { background: var(--fz-surface); color: var(--fz-ink); border: 1px solid var(--fz-edge); box-shadow: none; }
+html body .user-profile-actions button:hover { background: var(--fz-hover); transform: none; box-shadow: none; }
+html body .user-profile-actions button#addFriendBtn { background: var(--fz-brand); color: var(--fz-brand-ink); }
+html body .user-profile-actions button#addFriendBtn:disabled { opacity: .65; }
+html body .user-profile-actions button#removeFriendBtn { background: var(--fz-danger); color: #fff; }
+html body .message-user-btn:hover { transform: none; box-shadow: none; filter: brightness(1.1); }
+
+html body .sidebar .fz-apk-link { background: var(--fz-brand); color: var(--fz-brand-ink) !important; border: var(--fz-bw) solid var(--fz-edge); border-radius: 12px; font-weight: 700; }
+html body .sidebar .fz-sidebar-apk { margin: 10px 12px; width: calc(100% - 24px); box-sizing: border-box; }
+
+/* ---------- v4c: name colour in dark mode + safe default chat background ---------- */
+html body .user-profile-popover h2, html body #userPopoverName { color: var(--fz-ink); }
+html body .chat-area, html body .chat-container { background: var(--fz-bg) !important; }
 /* ===== END FRIENDSZONE SKIN ===== */
 </style>
  </head>
