@@ -589,8 +589,10 @@ async function ensureUsersInCache(ids) {
 
   let added = false;
 
+  const nowHave = new Set(usersCache.map((entry) => entry.id));
   snaps.forEach((snap) => {
-    if (snap && snap.exists()) {
+    if (snap && snap.exists() && !nowHave.has(snap.id)) {
+      nowHave.add(snap.id);
       usersCache.push({ id: snap.id, data: snap.data() });
       added = true;
     }
@@ -860,9 +862,11 @@ function buildFriendRow(entry) {
   // PROFILE PICTURE → POPOVER
   // ======================
 
-  div.querySelectorAll("img").forEach((img) =>
-    fzAvatarFallback(img, friend.name || friend.email)
-  );
+  div.querySelectorAll("img").forEach((img) => {
+    img.loading = "lazy";
+    img.decoding = "async";
+    fzAvatarFallback(img, friend.name || friend.email);
+  });
 
   const profilePicture =
     div.querySelector(".friend-profile-picture");
@@ -1331,6 +1335,7 @@ async function sendFriendRequestTo(targetUserId) {
     mySentRequestIds.add(targetUserId);
     onRelationshipsChanged();
 
+    fzLogActivity(targetUserId, "friend_request");
     return "sent";
 
   } catch (error) {
@@ -2594,6 +2599,7 @@ await updateDoc(
     likesCount: increment(1)
   }
 );
+        fzLogActivity(targetUserId, "like");
 
         likeUserBtn.textContent =
           "💔 Unlike";
@@ -3080,6 +3086,7 @@ async function acceptFriendRequest(
           "accepted"
       }
     );
+    fzLogActivity(senderId, "friend_accepted");
 
 
     // ======================
@@ -3482,10 +3489,6 @@ onAuthStateChanged(
         "Checking login..."
       );
 
-      console.log(
-        "User:",
-        user
-      );
 
 
       // ======================
@@ -3683,44 +3686,32 @@ registerFCMToken(user).catch(error => {
       // ======================
 
 
-      await loadFriends();
+      const fzSafe = (label, promise) =>
+        Promise.resolve(promise).catch((error) => {
+          console.warn(label + " failed:", error);
+        });
 
-await openChatFromURL();
+      const friendsReady = fzSafe("Friends", loadFriends());
+      const requestsReady = fzSafe("Friend requests", loadFriendRequests());
+      const groupsReady = fzSafe("Groups", loadGroups());
+      const profileReady = Promise.all([
+        fzSafe("Profile popover", loadMyProfilePopover()),
+        fzSafe("Profile picture", loadMyProfilePicture())
+      ]);
 
-startUnreadMessageListeners();
+      await friendsReady;
+      await fzSafe("Open chat", openChatFromURL());
+      startUnreadMessageListeners();
 
-      // ======================
-      // LOAD FRIEND REQUESTS
-      // ======================
+      const selectorReady = fzSafe("Friend selector", loadFriendSelector());
+      fzStartActivity();
 
-      await loadFriendRequests();
-
-
-      // ======================
-      // LOAD GROUPS
-      // ======================
-
-      await loadGroups();
-
-
-      // ======================
-      // LOAD ANNOUNCEMENTS
-      // ======================
-
-      loadAnnouncements();
-
-
-      // ======================
-      // LOAD FRIEND SELECTOR
-      // ======================
-
-      await loadFriendSelector();
-
-
-      await loadMyProfilePopover();
-
-
-      await loadMyProfilePicture();
+      await Promise.all([
+        requestsReady,
+        groupsReady,
+        profileReady,
+        selectorReady
+      ]);
       console.log(
         "Homepage loaded successfully"
       );
@@ -6445,6 +6436,7 @@ async function addMemberToGroup(
           true
       }
     );
+    fzLogActivity(userId, "group_added", { groupId: groupRef.id, groupName: group.name || "" });
 
     // ======================
     // SUCCESS
@@ -6615,6 +6607,7 @@ function loadGroupMessages() {
 
           let html = `
 
+            <img class="fz-av fz-av-msg" data-fz-uid="${escapeHTML(data.senderId || "")}" data-fz-name="${escapeHTML(data.senderName || "")}" src="${fzLetterAvatar(data.senderName)}" alt="">
             <b>
               ${escapeHTML(
                 data.senderName ||
@@ -6824,6 +6817,7 @@ q                  data.text || ""
 
 
           box.appendChild(div);
+          fzHydrateAvatars(div);
 
         }
 
@@ -16045,6 +16039,7 @@ if (
       announcementModal.classList.add(
         "show"
       );
+      fzEnsureAnnouncements();
 
     }
   );
@@ -16839,7 +16834,7 @@ ${
 
               <div class="announcement-item-footer">
 
-                📢
+                <img class="fz-av fz-av-sm" data-fz-uid="${escapeHTML(data.senderId || "")}" data-fz-name="${escapeHTML(data.senderName || "")}" src="${fzLetterAvatar(data.senderName)}" alt="">
                 ${escapeHTML(
                   data.senderName ||
                   "User"
@@ -16858,6 +16853,7 @@ ${
             announcementList.appendChild(
               item
             );
+            fzHydrateAvatars(item);
 
           }
         );
@@ -16900,6 +16896,7 @@ if (
       newsRoomPopover.classList.add(
         "show"
       );
+      fzEnsureNewsRoom();
 
     }
   );
@@ -17486,7 +17483,7 @@ ${
 
               <div class="news-item-meta">
 
-                👤
+                <img class="fz-av fz-av-sm" data-fz-uid="${escapeHTML(news.senderId || "")}" data-fz-name="${escapeHTML(news.senderName || "")}" src="${fzLetterAvatar(news.senderName)}" alt="">
                 ${escapeHTML(
                   news.senderName ||
                   "Unknown"
@@ -17508,6 +17505,7 @@ ${
             newsList.appendChild(
               article
             );
+            fzHydrateAvatars(article);
 
           }
         );
@@ -17549,22 +17547,8 @@ ${
 // START NEWS LISTENER AFTER LOGIN
 // ==================================================
 
-if (auth.currentUser) {
-
-  loadNewsRoom();
-
-}
+// (the News Room now loads the first time it is opened)
 console.log("📰 NEWS ROOM CODE LOADED");
-
-setTimeout(() => {
-
-  console.log(
-    "📰 Checking News Room..."
-  );
-
-  loadNewsRoom();
-
-}, 1000);
 // ==================================================
 // BREAKING NEWS IMAGE
 // ==================================================
@@ -18914,3 +18898,361 @@ myFriendsModal?.addEventListener("click", (event) => {
     myFriendsModal.style.display = "none";
   }
 });
+
+// =====================================================================
+// FRIENDSZONE UPGRADES
+//   - profile pictures (header, group messages, news, announcements)
+//   - activity feed in Settings > Notifications
+//   - logout inside Settings > Account
+//   - News Room / Announcements load only when opened
+// =====================================================================
+
+// ---------- who is this person? (cached, so each profile loads once) ----------
+const fzUserMemo = new Map();
+
+function fzGetUser(uid) {
+  if (!uid) return Promise.resolve(null);
+  if (fzUserMemo.has(uid)) return fzUserMemo.get(uid);
+  const hit = usersCache.find((entry) => entry.id === uid);
+  const promise = hit
+    ? Promise.resolve({ id: uid, data: hit.data })
+    : getDoc(doc(db, "users", uid))
+        .then((snap) => (snap.exists() ? { id: uid, data: snap.data() } : null))
+        .catch(() => {
+          fzUserMemo.delete(uid);
+          return null;
+        });
+  fzUserMemo.set(uid, promise);
+  return promise;
+}
+
+function fzOpenUserById(uid) {
+  fzGetUser(uid).then((user) => {
+    if (user) openUserProfilePopover(user.id, user.data, null);
+  });
+}
+
+// fills in real profile pictures for every <img data-fz-uid="...">
+function fzHydrateAvatars(root) {
+  if (!root) return;
+  root.querySelectorAll("img[data-fz-uid]").forEach((img) => {
+    const uid = img.dataset.fzUid;
+    if (!uid || img.dataset.fzDone) return;
+    img.dataset.fzDone = "1";
+    fzGetUser(uid).then((user) => {
+      const name = user
+        ? user.data.name || user.data.username || user.data.email
+        : img.dataset.fzName;
+      if (user && user.data.photoURL) {
+        img.src = user.data.photoURL;
+        fzAvatarFallback(img, name);
+      }
+    });
+  });
+}
+
+// tap any profile picture: open that person's profile
+document.addEventListener(
+  "click",
+  (event) => {
+    const img = event.target.closest && event.target.closest(".fz-av");
+    if (!img || !img.dataset.fzUid) return;
+    event.stopPropagation();
+    event.preventDefault();
+    fzOpenUserById(img.dataset.fzUid);
+  },
+  true
+);
+
+// ---------- picture next to the name at the top ----------
+const fzGroupMemo = new Map();
+
+function fzUpdateHeaderAvatar() {
+  const img = document.getElementById("chatHeaderAvatar");
+  const title = document.getElementById("chatHeaderTitle");
+  if (!img || !title) return;
+
+  const label = (title.textContent || "").trim();
+  if (!label || label === "FRIEND ZONE CHAT") {
+    img.style.display = "none";
+    img.dataset.kind = "";
+    return;
+  }
+
+  if (isGroupChat && selectedGroupId) {
+    const groupId = selectedGroupId;
+    img.dataset.kind = "group";
+    img.src = fzLetterAvatar(label);
+    img.style.display = "block";
+    if (!fzGroupMemo.has(groupId)) {
+      fzGroupMemo.set(
+        groupId,
+        getDoc(doc(db, "groups", groupId))
+          .then((snap) => (snap.exists() ? snap.data() : null))
+          .catch(() => null)
+      );
+    }
+    fzGroupMemo.get(groupId).then((group) => {
+      if (!group || selectedGroupId !== groupId) return;
+      const photo = group.photoURL || group.photo;
+      if (photo) {
+        img.src = photo;
+        fzAvatarFallback(img, label);
+      }
+    });
+    return;
+  }
+
+  if (selectedFriendId) {
+    const uid = selectedFriendId;
+    img.dataset.kind = "user";
+    img.src = fzLetterAvatar(label);
+    img.style.display = "block";
+    fzGetUser(uid).then((user) => {
+      if (!user || selectedFriendId !== uid || isGroupChat) return;
+      if (user.data.photoURL) {
+        img.src = user.data.photoURL;
+        fzAvatarFallback(img, label);
+      }
+    });
+    return;
+  }
+
+  img.style.display = "none";
+}
+
+(function fzWireHeader() {
+  const title = document.getElementById("chatHeaderTitle");
+  const img = document.getElementById("chatHeaderAvatar");
+  if (!title || !img) return;
+  new MutationObserver(fzUpdateHeaderAvatar).observe(title, {
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+  img.addEventListener("click", () => {
+    if (img.dataset.kind === "group") {
+      const info = document.getElementById("groupInfoAction");
+      if (info) info.click();
+    } else if (img.dataset.kind === "user" && selectedFriendId) {
+      fzOpenUserById(selectedFriendId);
+    }
+  });
+})();
+
+// ---------- News Room / Announcements: load on first open ----------
+function fzEnsureNewsRoom() {
+  if (!unsubscribeNewsRoom) loadNewsRoom();
+}
+
+function fzEnsureAnnouncements() {
+  if (!unsubscribeAnnouncements) loadAnnouncements();
+}
+
+// ---------- logout lives in Settings > Account ----------
+(function fzWireLogout() {
+  const accountLogout = document.getElementById("accountLogoutBtn");
+  if (!accountLogout) return;
+  accountLogout.addEventListener("click", () => {
+    const real = document.getElementById("logoutBtn");
+    if (real) real.click();
+  });
+})();
+
+// ---------- activity feed (Settings > Notifications) ----------
+let fzActivityUnsub = null;
+
+// writes one line into the OTHER person's activity feed
+async function fzLogActivity(targetUid, type, extra) {
+  try {
+    const me = auth.currentUser;
+    if (!me || !targetUid) return;
+    if (targetUid === me.uid && type !== "rank") return;
+    const info = extra || {};
+    let id = type + "_" + me.uid;
+    if (type === "group_added") id = "group_" + (info.groupId || "");
+    if (type === "rank") id = "rank_" + (info.rankName || "");
+    const entry = {
+      type: type,
+      actorId: me.uid,
+      actorName: String(currentUserName || "Someone").slice(0, 60),
+      read: false,
+      createdAt: serverTimestamp()
+    };
+    if (info.groupId) entry.groupId = String(info.groupId);
+    if (info.groupName) entry.groupName = String(info.groupName).slice(0, 80);
+    if (info.rankName) entry.rankName = String(info.rankName).slice(0, 40);
+    await setDoc(doc(db, "users", targetUid, "activity", id), entry);
+  } catch (error) {
+    // already exists / not allowed: nothing to do
+  }
+}
+window.fzLogActivity = fzLogActivity;
+
+function fzSetActivityBadge(count) {
+  document.querySelectorAll(".fz-notif-badge").forEach((el) => el.remove());
+  if (!count) return;
+  ["rightSettingsBtn", "settingsNotificationsBtn"].forEach((id) => {
+    const host = document.getElementById(id);
+    if (!host) return;
+    const badge = document.createElement("span");
+    badge.className = "fz-notif-badge";
+    badge.textContent = count > 99 ? "99+" : String(count);
+    host.appendChild(badge);
+  });
+}
+
+function fzStartActivity() {
+  const me = auth.currentUser;
+  if (!me || fzActivityUnsub) return;
+  try {
+    fzActivityUnsub = onSnapshot(
+      query(
+        collection(db, "users", me.uid, "activity"),
+        where("read", "==", false),
+        limit(50)
+      ),
+      (snap) => fzSetActivityBadge(snap.size),
+      () => {}
+    );
+  } catch (error) {}
+}
+
+function fzTimeAgo(ts) {
+  const date = ts && ts.toDate ? ts.toDate() : null;
+  if (!date) return "just now";
+  const sec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (sec < 60) return "just now";
+  const min = Math.floor(sec / 60);
+  if (min < 60) return min + "m ago";
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return hr + "h ago";
+  const day = Math.floor(hr / 24);
+  if (day < 7) return day + "d ago";
+  return date.toLocaleDateString([], { day: "numeric", month: "short" });
+}
+
+function fzActivityRow(a) {
+  const name = escapeHTML(a.actorName || "Someone");
+  let icon = "bell";
+  let text = escapeHTML(a.text || "New activity");
+  if (a.type === "like") {
+    icon = "heart";
+    text = "<b>" + name + "</b> liked your profile";
+  } else if (a.type === "friend_request") {
+    icon = "user";
+    text = "<b>" + name + "</b> sent you a friend request";
+  } else if (a.type === "friend_accepted") {
+    icon = "check";
+    text = "<b>" + name + "</b> accepted your friend request";
+  } else if (a.type === "group_added") {
+    icon = "users";
+    text =
+      "<b>" + name + "</b> added you to <b>" +
+      escapeHTML(a.groupName || "a group") + "</b>";
+  } else if (a.type === "rank") {
+    icon = "crown";
+    text = "You reached <b>" + escapeHTML(a.rankName || "a new") + "</b> rank";
+  } else if (a.type === "prize") {
+    icon = "crown";
+    text = "You won the <b>" + escapeHTML(a.text || "monthly") + "</b> rank prize!";
+  } else if (a.type === "mention") {
+    icon = "message";
+    text = "<b>" + name + "</b> mentioned you in the Live Room";
+  } else if (a.type === "reply") {
+    icon = "message";
+    text = "<b>" + name + "</b> replied to your message in the Live Room";
+  } else if (a.type === "reaction") {
+    icon = "heart";
+    text = "<b>" + name + "</b> reacted " + escapeHTML(a.emoji || "") + " to your message in the Live Room";
+  }
+  if (a.text && ["mention", "reply", "reaction"].includes(a.type)) {
+    text += '<div class="fz-act-snip">\u201C' + escapeHTML(a.text) + "\u201D</div>";
+  }
+
+  const row = document.createElement("div");
+  row.className = "fz-act" + (a.read === false ? " unread" : "");
+  const person = a.type !== "rank" && a.type !== "prize" && a.actorId;
+  row.innerHTML =
+    (person
+      ? '<img class="fz-av fz-av-act" data-fz-uid="' + escapeHTML(a.actorId) +
+        '" data-fz-name="' + name + '" src="' + fzLetterAvatar(a.actorName) + '" alt="">'
+      : '<span class="fz-act-trophy"><svg class="fz-icon" aria-hidden="true"><use href="#icon-crown"></use></svg></span>') +
+    '<div class="fz-act-body"><div class="fz-act-text">' + text + "</div><small>" +
+    fzTimeAgo(a.createdAt) + "</small></div>" +
+    '<span class="fz-act-icon"><svg class="fz-icon" aria-hidden="true"><use href="#icon-' +
+    icon + '"></use></svg></span>';
+  if (person) {
+    row.addEventListener("click", () => fzOpenUserById(a.actorId));
+    fzHydrateAvatars(row);
+  }
+  return row;
+}
+
+async function fzOpenActivityFeed() {
+  const list = document.getElementById("notificationsList");
+  const me = auth.currentUser;
+  if (!list || !me) return;
+
+  const note = (text) =>
+    '<div class="notification-empty"><svg class="fz-icon" aria-hidden="true"><use href="#icon-bell"></use></svg><span>' +
+    text + "</span></div>";
+
+  list.innerHTML = note("Loading...");
+  let docs = [];
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, "users", me.uid, "activity"),
+        orderBy("createdAt", "desc"),
+        limit(50)
+      )
+    );
+    docs = snap.docs;
+  } catch (error) {
+    console.warn("Activity feed error:", error);
+    list.innerHTML = note("Could not load your activity.");
+    return;
+  }
+
+  if (!docs.length) {
+    list.innerHTML = note("Nothing yet. Likes, friend requests and group invites show up here.");
+    return;
+  }
+
+  list.innerHTML = "";
+  docs.forEach((d) => list.appendChild(fzActivityRow(d.data())));
+
+  const unread = docs.filter((d) => d.data().read === false);
+  if (unread.length) {
+    const batch = writeBatch(db);
+    unread.forEach((d) => batch.update(d.ref, { read: true }));
+    batch.commit().then(() => fzSetActivityBadge(0)).catch(() => {});
+  }
+}
+
+(function fzWireActivity() {
+  const open = document.getElementById("settingsNotificationsBtn");
+  if (open) open.addEventListener("click", fzOpenActivityFeed);
+
+  const clear = document.getElementById("fzActivityClearBtn");
+  if (clear) {
+    clear.addEventListener("click", async () => {
+      const me = auth.currentUser;
+      if (!me) return;
+      if (!confirm("Clear all your activity?")) return;
+      try {
+        const snap = await getDocs(
+          query(collection(db, "users", me.uid, "activity"), limit(400))
+        );
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+        fzSetActivityBadge(0);
+        fzOpenActivityFeed();
+      } catch (error) {
+        alert("Could not clear your activity.");
+      }
+    });
+  }
+})();

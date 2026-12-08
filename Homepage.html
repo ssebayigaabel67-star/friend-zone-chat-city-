@@ -21,7 +21,41 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&display=swap">
+<script>
+  /* Are we inside the FriendsZone app (not the website)? Used to hide "Download app". */
+  (function () {
+    try {
+      var KEY = "fz_in_app";
+      var ua = navigator.userAgent || "";
+      var mm = function (mode) {
+        return !!(window.matchMedia && window.matchMedia("(display-mode: " + mode + ")").matches);
+      };
+      var fromApp =
+        /[?&](app|source)=(1|app|apk|twa)\b/i.test(location.search) ||
+        (document.referrer || "").indexOf("android-app://") === 0 ||
+        mm("standalone") || mm("fullscreen") || mm("minimal-ui") ||
+        navigator.standalone === true ||
+        /; wv\)|FriendsZoneApp/i.test(ua);
+      if (fromApp) sessionStorage.setItem(KEY, "1");
+      if (sessionStorage.getItem(KEY) === "1") {
+        document.documentElement.classList.add("fz-in-app");
+        window.__fzInApp = true;
+      }
+    } catch (e) {}
+  })();
+</script>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="dns-prefetch" href="https://identitytoolkit.googleapis.com">
+<link rel="dns-prefetch" href="https://securetoken.googleapis.com">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js">
+<link rel="modulepreload" href="Home.js">
+<link rel="modulepreload" href="fz-shared.js">
+<link rel="modulepreload" href="ranks.js">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Public+Sans:wght@400;500;600;700&display=swap"></noscript>
 <title>Friend Zone Chat
 </title>
 <style>
@@ -16548,6 +16582,49 @@ html body .sidebar .fz-sidebar-apk { margin: 10px 12px; width: calc(100% - 24px)
 /* ---------- v4c: name colour in dark mode + safe default chat background ---------- */
 html body .user-profile-popover h2, html body #userPopoverName { color: var(--fz-ink); }
 html body .chat-area, html body .chat-container { background: var(--fz-bg) !important; }
+
+/* ---------- v5: profile pictures, activity feed, app version ---------- */
+html.fz-in-app #fzSidebarApk,
+html.fz-in-app #fzApkLink,
+html.fz-in-app #fzApkNote,
+html.fz-in-app #fzInstallOverlay { display: none !important; }
+
+html body .right-feature-bar #logoutBtn { display: none !important; }
+html body .account-option.fz-logout-option > span { color: var(--fz-danger); }
+html body .account-option.fz-logout-option strong { color: var(--fz-danger); }
+
+.fz-av { border-radius: 50%; object-fit: cover; background: var(--fz-surface-2); border: 1px solid var(--fz-edge); cursor: pointer; flex-shrink: 0; }
+.fz-av-head { width: 38px; height: 38px; margin-right: 10px; border: 1.5px solid rgba(255,255,255,.9); background: rgba(255,255,255,.2); }
+.fz-av-msg { float: left; width: 30px; height: 30px; margin: 1px 8px 2px 0; }
+html body .message:has(> .fz-av-msg) { display: flow-root; }
+.fz-av-sm { width: 22px; height: 22px; vertical-align: middle; margin-right: 6px; }
+.fz-av-act { width: 42px; height: 42px; }
+
+html body .notifications-list { max-height: 58vh; overflow-y: auto; padding: 2px; }
+html body .fz-clear-btn { display: block; margin: 0 0 10px auto; padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 10px; background: var(--fz-surface); color: var(--fz-ink); border: 1px solid var(--fz-edge); cursor: pointer; }
+html body .fz-clear-btn:hover { background: var(--fz-hover); }
+html body .fz-act { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 0 0 8px; background: var(--fz-surface-2); border: 1px solid var(--fz-edge); border-radius: 12px; cursor: pointer; text-align: left; }
+html body .fz-act.unread { background: var(--fz-brand-soft); border-left: 4px solid var(--fz-brand); }
+html body .fz-act-body { flex: 1; min-width: 0; }
+html body .fz-act-text { font-size: 14px; line-height: 1.3; color: var(--fz-ink); overflow-wrap: anywhere; }
+html body .fz-act-body small { display: block; margin-top: 2px; font-size: 12px; color: var(--fz-muted); }
+html body .fz-act-icon { flex-shrink: 0; color: var(--fz-brand); display: flex; }
+html body .fz-act-icon .fz-icon { width: 20px; height: 20px; }
+html body .fz-act-trophy { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fz-yellow); color: #0b0b0f; border: 1px solid var(--fz-edge); }
+html body .fz-act-trophy .fz-icon { width: 22px; height: 22px; }
+
+#rightSettingsBtn, #settingsNotificationsBtn { position: relative; overflow: visible; }
+.fz-notif-badge { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: var(--fz-yellow); color: #0b0b0f; font-size: 11px; font-weight: 800; line-height: 1; border: 1.5px solid var(--fz-edge); pointer-events: none; }
+
+/* long lists scroll faster: off-screen rows are skipped */
+html body .friend, html body .group { content-visibility: auto; contain-intrinsic-size: auto 62px; }
+
+/* ---------- v5b: round pictures, room for the name next to the picture ---------- */
+html body .fz-av, html body .message img.fz-av { border-radius: 50% !important; object-fit: cover; max-width: none; }
+html body .message:has(> .fz-av-msg) { min-width: 150px; }
+html body .message img.fz-av-msg { width: 30px; height: 30px; }
+html body .message.sent .fz-av { border-color: rgba(255,255,255,.85); }
+html body .fz-act-snip { margin-top: 3px; font-size: 12px; color: var(--fz-muted); font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ===== END FRIENDSZONE SKIN ===== */
 </style>
  </head>
@@ -16885,6 +16962,8 @@ html body .chat-area, html body .chat-container { background: var(--fz-bg) !impo
     align-items:center;
     gap:6px;
   ">
+
+    <img id="chatHeaderAvatar" class="fz-av fz-av-head" alt="" style="display:none" title="View profile">
 
     <h3 id="chatHeaderTitle">
       FRIEND ZONE CHAT
@@ -18898,8 +18977,9 @@ html body .chat-area, html body .chat-container { background: var(--fz-bg) !impo
   <h2>Notifications</h2>
 
   <p class="notifications-subtitle">
-    Your FriendsZone activity
+    Likes, friend requests, groups and more
   </p>
+  <button id="fzActivityClearBtn" class="fz-clear-btn" type="button">Clear all</button>
 
 
   <div
@@ -19121,6 +19201,19 @@ html body .chat-area, html body .chat-container { background: var(--fz-bg) !impo
 
     </button>
 
+  <!-- LOG OUT -->
+    <button
+      class="account-option fz-logout-option"
+      id="accountLogoutBtn"
+      type="button"
+    >
+      <span><svg class="fz-icon" aria-hidden="true"><use href="#icon-logout"></use></svg></span>
+      <div>
+        <strong>Log out</strong>
+        <small>Sign out on this device</small>
+      </div>
+      <b>›</b>
+    </button>
   <!-- DELETE ACCOUNT -->
     <button
       class="account-option account-delete-option"
@@ -21538,6 +21631,7 @@ html body .chat-area, html body .chat-container { background: var(--fz-bg) !impo
   var standalone =
     (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
     window.navigator.standalone === true;
+  if (window.__fzInApp) return;
   if (standalone) { safeSet(KEY, "installed"); return; }
   if (safeGet(KEY)) return;
 
@@ -21613,7 +21707,7 @@ html body .chat-area, html body .chat-container { background: var(--fz-bg) !impo
     (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
     window.navigator.standalone === true;
   var isAndroid = /android/i.test(navigator.userAgent || "");
-  if (standalone || !isAndroid) return;
+  if (standalone || !isAndroid || window.__fzInApp) return;
   ["fzApkLink", "fzApkNote", "fzSidebarApk"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.classList.add("fz-apk-show");
