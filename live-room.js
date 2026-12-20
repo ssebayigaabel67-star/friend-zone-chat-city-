@@ -3481,11 +3481,6 @@ if (data.isBot) {
   aiTag.textContent = "AI";
   aiTag.title = "AI chatter";
   nameRow.appendChild(aiTag);
-} else if (isOwner(data.senderId)) {
-  const hostTag = document.createElement("span");
-  hostTag.className = "host-tag";
-  hostTag.textContent = "Host";
-  nameRow.appendChild(hostTag);
 }
 
 // Title badge (set by the owner)
