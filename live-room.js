@@ -3438,6 +3438,10 @@ onSnapshot(
       avatar.src = data.photoURL || data.profilePicture || data.photo || "https://via.placeholder.com/36";
       avatar.alt = data.senderName || data.username || "User";
       avatar.addEventListener("click", () => {
+        if (data.isBot) {
+          showToast((data.senderName || "This chatter") + " is an AI chatter, not a real person.");
+          return;
+        }
         openProfilePopup({
           uid: data.senderId,
           name: data.senderName || data.username || "User",
@@ -3469,6 +3473,20 @@ name.addEventListener("click", () => {
 });
 
 nameRow.appendChild(name);
+
+// AI chatter tag / Host tag
+if (data.isBot) {
+  const aiTag = document.createElement("span");
+  aiTag.className = "ai-chatter-tag";
+  aiTag.textContent = "AI";
+  aiTag.title = "AI chatter";
+  nameRow.appendChild(aiTag);
+} else if (isOwner(data.senderId)) {
+  const hostTag = document.createElement("span");
+  hostTag.className = "host-tag";
+  hostTag.textContent = "Host";
+  nameRow.appendChild(hostTag);
+}
 
 // Title badge (set by the owner)
 const titleSlot = document.createElement("span");
@@ -3670,7 +3688,7 @@ content.appendChild(nameRow);
       content.appendChild(replyBtn);
 
       // ---- report button (other people's messages) ----
-      if (currentUser && data.senderId && data.senderId !== currentUser.uid) {
+      if (currentUser && data.senderId && data.senderId !== currentUser.uid && !data.isBot) {
         const reportBtn = document.createElement("button");
         reportBtn.type = "button";
         reportBtn.textContent = "Report";
